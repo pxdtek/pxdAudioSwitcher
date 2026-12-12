@@ -24,7 +24,7 @@ public sealed class Switcher : IDisposable
     /// <summary>Hotkeys that couldn't be registered because another program owns them, e.g. "Cycle playback".</summary>
     public List<string> HotkeyConflicts { get; } = new();
 
-    private HotkeyManager? _hotkeys;
+    private IHotkeys? _hotkeys;
     private ForegroundWatcher? _foreground;
     private string? _lastForeground;
     private Action<Action>? _post;
@@ -50,7 +50,7 @@ public sealed class Switcher : IDisposable
     public void Start(Action<Action> post)
     {
         _post = post;
-        _hotkeys = new HotkeyManager();
+        _hotkeys = HotkeyManager.Create();
         Audio.Changed += OnAudioChanged;
         RegisterHotkeys();
         UpdateForegroundWatch();
@@ -140,10 +140,13 @@ public sealed class Switcher : IDisposable
         return changed;
     }
 
-    /// <summary>Endpoint ids start with {0.0.0.…} for playback and {0.0.1.…} for recording.</summary>
+    /// <summary>
+    /// Windows endpoint ids start with {0.0.0.…} for playback and {0.0.1.…} for recording; Linux device names read
+    /// alsa_output.… / bluez_output.… and alsa_input.… / bluez_input.….
+    /// </summary>
     private static bool SameFlow(string id, EDataFlow flow) =>
-        id.StartsWith("{0.0.0.", StringComparison.Ordinal) ? flow == EDataFlow.Render
-        : id.StartsWith("{0.0.1.", StringComparison.Ordinal) ? flow == EDataFlow.Capture
+        id.StartsWith("{0.0.0.", StringComparison.Ordinal) || id.Contains("_output.", StringComparison.Ordinal) ? flow == EDataFlow.Render
+        : id.StartsWith("{0.0.1.", StringComparison.Ordinal) || id.Contains("_input.", StringComparison.Ordinal) ? flow == EDataFlow.Capture
         : true;
 
     public List<AudioDevice> CycleList(EDataFlow flow)
@@ -198,6 +201,15 @@ public sealed class Switcher : IDisposable
         moved = 0;
         if (!Audio.SetDefault(id, Settings.SetCommunications))
             return false;
+        if (!OperatingSystem.IsWindows())
+        {
+            // Linux: streams that keep playing to the old device are moved over (PulseAudio leaves them all behind,
+            // PipeWire those that were given a device of their own).
+            if (Settings.MoveAppsWithOwnDevice)
+                moved = Audio.MoveStreams(id, flow);
+            return true;
+        }
+
         if (Settings.MoveAppsWithOwnDevice)
             moved = Math.Max(0, AppRouting.ReleaseRunningApps(flow));
         if (flow == EDataFlow.Render)
@@ -329,10 +341,10 @@ public sealed class Switcher : IDisposable
         if (exe == _lastForeground)
             return;
         _lastForeground = exe;
-        if (exe == "pxdaudioswitcher.exe")
+        if (exe is "pxdaudioswitcher.exe" or "pxdaudioswitcher")
             return;
 
-        var profile = Settings.Profiles.FirstOrDefault(p => p.Apps.Any(a => a.Equals(exe, StringComparison.OrdinalIgnoreCase)));
+        var profile = Settings.Profiles.FirstOrDefault(p => p.Apps.Any(a => ProgramNames.Same(a, exe)));
         if (profile is null)
             return;
 
@@ -354,21 +366,13 @@ public sealed class Switcher : IDisposable
     {
         if (_pendingRestore is not { } r)
             return;
-        var running = r.Profile.Apps.Any(a => System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(a)) is { Length: > 0 } procs && Dispose(procs));
-        if (running)
+        if (r.Profile.Apps.Any(ProgramNames.IsRunning))
             return;
 
         _pendingRestore = null;
         _restoreTimer?.Dispose();
         _restoreTimer = null;
         ApplyProfile(new Profile { Name = "Back to before", PlaybackId = r.PrevPlayback, RecordingId = r.PrevRecording }, quietIfNothingChanged: true);
-
-        static bool Dispose(System.Diagnostics.Process[] procs)
-        {
-            foreach (var p in procs)
-                p.Dispose();
-            return true;
-        }
     }
 
     public void Dispose()

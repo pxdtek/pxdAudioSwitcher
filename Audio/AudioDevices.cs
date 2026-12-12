@@ -17,11 +17,13 @@ public sealed record SampleDevices(List<AudioDevice> Devices, string PlaybackId,
 /// <summary>
 /// Lists audio devices, reads and changes the default ones, mutes the microphone and reports when anything about the
 /// devices changes. Must be created and used on one STA thread (the UI thread).
+/// <para>On Linux everything goes through PulseAudio or PipeWire instead (see <see cref="PulseAudio"/>).</para>
 /// </summary>
 public sealed class AudioDevices : IDisposable
 {
-    private readonly IMMDeviceEnumerator _enumerator;
+    private readonly IMMDeviceEnumerator _enumerator = null!;   // Windows only
     private readonly NotificationClient? _client;
+    private readonly PulseAudio? _pulse;                         // everywhere else
 
     /// <summary>Raised (on a Core Audio thread) when a device is added, removed, enabled, disabled or made default.</summary>
     public event Action? Changed;
@@ -31,6 +33,13 @@ public sealed class AudioDevices : IDisposable
 
     public AudioDevices(bool watch = true)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            _pulse = new PulseAudio(watch);
+            _pulse.Changed += () => Changed?.Invoke();
+            return;
+        }
+
         _enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
         if (watch)
         {
@@ -47,6 +56,8 @@ public sealed class AudioDevices : IDisposable
     {
         if (_sample is not null)
             return _sample.Devices.Where(d => d.Flow == flow).ToList();
+        if (_pulse is not null)
+            return _pulse.List(flow);
         var result = new List<AudioDevice>();
         if (_enumerator.EnumAudioEndpoints(flow, CoreAudioNative.DeviceStateActive, out var collection) != 0)
             return result;
@@ -81,6 +92,8 @@ public sealed class AudioDevices : IDisposable
     {
         if (_sample is not null)
             return _sample.Devices.FirstOrDefault(d => d.Id == (flow == EDataFlow.Render ? _sample.PlaybackId : _sample.RecordingId));
+        if (_pulse is not null)
+            return _pulse.GetDefault(flow);   // Linux has one default per direction, no separate roles
         if (_enumerator.GetDefaultAudioEndpoint(flow, role, out var device) != 0)
             return null;
         try
@@ -98,6 +111,8 @@ public sealed class AudioDevices : IDisposable
     {
         if (_sample is not null)
             return false;
+        if (_pulse is not null)
+            return _pulse.SetDefault(id, FlowOf(id));
         var policy = (IPolicyConfig)new PolicyConfigComObject();
         try
         {
@@ -118,6 +133,8 @@ public sealed class AudioDevices : IDisposable
     {
         if (_sample is not null)
             return null;
+        if (_pulse is not null)
+            return _pulse.SetMicMute(mute);
         var volume = DefaultMicVolume();
         if (volume is null)
             return null;
@@ -139,6 +156,8 @@ public sealed class AudioDevices : IDisposable
     {
         if (_sample is not null)
             return _sample.MicMuted;
+        if (_pulse is not null)
+            return _pulse.IsMicMuted();
         var volume = DefaultMicVolume();
         if (volume is null)
             return null;
@@ -205,8 +224,24 @@ public sealed class AudioDevices : IDisposable
         }
     }
 
+    /// <summary>
+    /// Linux: moves the streams that are still playing to (or recording from) another device over to
+    /// <paramref name="id"/>. Returns how many moved; 0 on Windows, where <see cref="AppRouting"/> does this job.
+    /// </summary>
+    public int MoveStreams(string id, EDataFlow flow) => _pulse?.MoveStreams(id, flow) ?? 0;
+
+    /// <summary>Whether a PulseAudio name is a microphone (a source) or playback (a sink).</summary>
+    private EDataFlow FlowOf(string id) =>
+        List(EDataFlow.Capture).Any(d => d.Id == id) ? EDataFlow.Capture : EDataFlow.Render;
+
     public void Dispose()
     {
+        if (_pulse is not null)
+        {
+            _pulse.Dispose();
+            return;
+        }
+
         if (_client is not null)
             _enumerator.UnregisterEndpointNotificationCallback(_client);
         Marshal.ReleaseComObject(_enumerator);

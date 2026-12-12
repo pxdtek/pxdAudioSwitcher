@@ -41,8 +41,11 @@ public sealed class AppSettings
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public Hotkey? PlaybackHotkey { get; set; } = new(Hotkey.Ctrl | Hotkey.Alt, 0x7A);   // F11
-    public Hotkey? RecordingHotkey { get; set; } = new(Hotkey.Ctrl | Hotkey.Alt, 0x76);  // F7
+    public Hotkey? PlaybackHotkey { get; set; } = new(FKeyMods, 0x7A);   // F11
+    public Hotkey? RecordingHotkey { get; set; } = new(FKeyMods, 0x76);  // F7
+
+    /// <summary>Ctrl + Alt with an F key switches to a text console on Linux, so the defaults use Ctrl + Shift there.</summary>
+    private static int FKeyMods => OperatingSystem.IsWindows() ? Hotkey.Ctrl | Hotkey.Alt : Hotkey.Ctrl | Hotkey.Shift;
     public Hotkey? MuteHotkey { get; set; } = new(Hotkey.Ctrl | Hotkey.Alt, 0x4D);       // M
 
     /// <summary>Device ids the hotkeys cycle through. Empty means every device that is plugged in.</summary>

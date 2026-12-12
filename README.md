@@ -1,6 +1,6 @@
 # pxd Audio Switcher
 
-**Switch speakers, headset and microphone with one key.** A small Windows tray app: press a hotkey to move to the next playback or recording device, switch a whole setup with a profile, or let a profile kick in by itself when a game or call app comes to the front.
+**Switch speakers, headset and microphone with one key.** A small tray app for Windows and Linux: press a hotkey to move to the next playback or recording device, switch a whole setup with a profile, or let a profile kick in by itself when a game or call app comes to the front.
 
 <p align="center">
   <img src="docs/screenshots/devices.png" width="540" alt="pxd Audio Switcher Devices tab: speakers in use, headset and TV in the playback list with their hotkey, three microphones below, and the mute hotkey">
@@ -55,7 +55,28 @@ It was written from scratch and shares no code with other audio switchers.
 | Windows 11, x64 | **Tested** | In daily use. |
 | Windows 10, x64 | Should work, untested | Uses the same audio interfaces as Windows 11. |
 | Windows on Arm | No download | May build from source with `-r win-arm64`; untested. |
-| Linux, macOS | **Not supported** | The app is built on Windows-only audio and hotkey APIs. |
+| Linux, x64 (PipeWire or PulseAudio) | Should work | Tested on Ubuntu 24.04 with PulseAudio under X11. See [Linux](#linux). |
+| macOS | **Not supported** | |
+
+## Linux
+
+The same app runs on Linux. It needs the [.NET 10 Runtime](https://learn.microsoft.com/dotnet/core/install/linux) and `pactl`, which almost every desktop already has (package `pulseaudio-utils`, or `pipewire-pulse` on PipeWire systems).
+
+```bash
+dotnet publish -c Release -r linux-x64 --self-contained false -p:DebugType=none -o ~/Apps/pxdAudioSwitcher
+~/Apps/pxdAudioSwitcher/pxdAudioSwitcher
+```
+
+What is different from Windows:
+
+- **Audio** goes through `pactl`, so it works the same on PipeWire (Ubuntu 22.10 and later, Fedora, Arch, SteamOS) and on PulseAudio. A device is a sink or source; monitors and devices whose jack is unplugged are left out.
+- **Default hotkeys** are <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F11</kbd> and <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F7</kbd>, because <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + an F key switches to a text console on Linux. Mute stays <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd>.
+- **Hotkeys** are X11 key grabs. On an X11 session they work everywhere. On Wayland (the default on GNOME and KDE) the system only lets them through while an X11 window is in front, which covers most games, Steam and Wine/Proton; the app says so in the title bar. For hotkeys that work everywhere on Wayland, add the [command lines](#command-line) as custom shortcuts in your desktop's keyboard settings.
+- **Apps with their own device come along**: when you switch, streams still playing to (or recording from) another device are moved to the new one.
+- **Follow programs** works for X11 windows (again: most games, and everything on an X11 session). List a program by its name (`firefox`, `discord`); Windows games under Wine or Proton keep their `.exe` name.
+- **Not on Linux**: the separate communications device (Linux has one default per direction) and *Games that don't follow*. Self-updating is Windows-only; update by publishing again.
+- **Tray icon** uses the StatusNotifierItem standard: KDE, Cinnamon, Xfce and others show it; GNOME needs the *AppIndicator and KStatusNotifierItem Support* extension (Ubuntu has it on).
+- **Files**: settings in `~/.config/pxdAudioSwitcher/`, "Start when I sign in" writes `~/.config/autostart/pxdAudioSwitcher.desktop`. The sound after a switch is played with `paplay` from the freedesktop sound theme.
 
 ## Install (Windows)
 
@@ -160,9 +181,12 @@ The version comes from `<Version>` in `pxdAudioSwitcher.csproj`. For a copy that
 | `Audio/CoreAudio.cs` | Core Audio and `IPolicyConfig` COM interop |
 | `Audio/AppRouting.cs` | Apps given their own device in the Volume mixer |
 | `Audio/AudioDevices.cs` | Listing devices, reading and setting defaults, microphone mute, change notifications |
+| `Audio/PulseAudio.cs` | The Linux side of all of that, through `pactl` (PipeWire and PulseAudio) |
 | `Platform/Hotkeys.cs` | Global hotkeys on a message-only window, plus the keyboard hook that catches them inside games |
 | `Platform/KeySender.cs` | The one key press for games that don't follow |
 | `Platform/ForegroundWatcher.cs` | Which program's window is in front |
+| `Platform/X11.cs`, `Platform/X11Hotkeys.cs` | Linux: X11 calls, global hotkeys through key grabs |
+| `Platform/ProgramNames.cs` | Program names on both systems; Linux "window in front" watcher |
 | `Platform/MemoryTrim.cs` | Hands unused memory back to Windows after the window closes |
 | `Services/Switcher.cs` | Cycling, profiles, mute, following programs and switching back |
 | `Services/AppSettings.cs` | Settings and profiles |

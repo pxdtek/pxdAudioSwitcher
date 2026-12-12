@@ -202,3 +202,7 @@ The version comes from `<Version>` in `pxdAudioSwitcher.csproj`. For a copy that
 | `docs/screenshots/` | The pictures in this file |
 
 Built with [Avalonia](https://avaloniaui.net/) 12 on .NET 10.
+
+## License
+
+[MIT](LICENSE)

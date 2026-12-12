@@ -73,6 +73,7 @@ internal static class Program
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .With(new Win32PlatformOptions { RenderingMode = new[] { Win32RenderingMode.Software } })
+            .With(new X11PlatformOptions { RenderingMode = new[] { X11RenderingMode.Software } })
             .LogToTrace();
 
     private static bool Forward(string[] args)

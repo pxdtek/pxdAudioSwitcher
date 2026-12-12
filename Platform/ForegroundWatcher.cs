@@ -5,6 +5,7 @@ namespace pxdAudioSwitcher.Platform;
 /// <summary>
 /// Reports the program (its exe name, e.g. "discord.exe") whenever a different window comes to the front. Uses an
 /// out-of-context WinEvent hook, so nothing is injected into other programs and callbacks arrive on the UI thread.
+/// On Linux it listens to X11 instead (see <see cref="X11Foreground"/>), also with callbacks on the UI thread.
 /// </summary>
 public sealed class ForegroundWatcher : IDisposable
 {
@@ -14,11 +15,18 @@ public sealed class ForegroundWatcher : IDisposable
     private readonly WinEventProc _proc;
     private readonly Action<string, int> _onForeground;
     private IntPtr _hook;
+    private readonly X11Foreground? _x11;
 
     public ForegroundWatcher(Action<string, int> onForeground)
     {
         _onForeground = onForeground;
         _proc = OnEvent;
+        if (!OperatingSystem.IsWindows())
+        {
+            _x11 = X11Foreground.TryCreate(onForeground);
+            return;
+        }
+
         _hook = SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, _proc, 0, 0, 0);
     }
 
@@ -53,6 +61,7 @@ public sealed class ForegroundWatcher : IDisposable
 
     public void Dispose()
     {
+        _x11?.Dispose();
         if (_hook != IntPtr.Zero)
             UnhookWinEvent(_hook);
         _hook = IntPtr.Zero;

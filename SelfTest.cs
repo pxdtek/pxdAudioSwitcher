@@ -36,7 +36,7 @@ internal static class SelfTest
             if (current is not null)
             {
                 var comms = sw.Audio.GetDefault(flow, ERole.Communications)?.Id == current.Id;
-                r.AppendLine($"  re-apply current default (IPolicyConfig): {(sw.Audio.SetDefault(current.Id, comms) ? "OK" : "FAILED")}");
+                r.AppendLine($"  re-apply current default ({(OperatingSystem.IsWindows() ? "IPolicyConfig" : "pactl")}): {(sw.Audio.SetDefault(current.Id, comms) ? "OK" : "FAILED")}");
                 r.AppendLine($"  default unchanged afterwards: {sw.Audio.GetDefault(flow)?.Id == current.Id}");
             }
         }
@@ -50,7 +50,7 @@ internal static class SelfTest
         {
             using (proc)
             {
-                if (AppRouting.OwnDevice((uint)proc.Id, EDataFlow.Render) is { } own)
+                if (OperatingSystem.IsWindows() && AppRouting.OwnDevice((uint)proc.Id, EDataFlow.Render) is { } own)
                     pinned.Add($"{proc.ProcessName} -> {own}");
             }
         }
@@ -59,9 +59,12 @@ internal static class SelfTest
         foreach (var p in pinned)
             r.AppendLine("  - " + p);
 
-        using var hk = new HotkeyManager();
-        var probe = new Hotkey(Hotkey.Ctrl | Hotkey.Alt | Hotkey.Shift | Hotkey.Win, 0x87);   // F24: nobody uses it
-        r.AppendLine($"Hotkey register (Ctrl+Alt+Shift+Win+F24): {(hk.Register(probe, () => { }) ? "OK" : "FAILED")}");
+        using var hk = HotkeyManager.Create();
+        if (HotkeyManager.Limitation is { } limited)
+            r.AppendLine("Hotkeys: " + limited);
+        // F24: nobody uses it. Most Linux keyboard layouts have no F24, so F12 with every modifier stands in there.
+        var probe = new Hotkey(Hotkey.Ctrl | Hotkey.Alt | Hotkey.Shift | Hotkey.Win, OperatingSystem.IsWindows() ? 0x87 : 0x7B);
+        r.AppendLine($"Hotkey register ({probe}): {(hk.Register(probe, () => { }) ? "OK" : "FAILED")}");
         hk.UnregisterAll();
         foreach (var (name, key) in new[] { ("playback", sw.Settings.PlaybackHotkey), ("recording", sw.Settings.RecordingHotkey), ("mute", sw.Settings.MuteHotkey) })
             if (key is not null)

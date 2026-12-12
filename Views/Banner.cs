@@ -37,7 +37,7 @@ public static class Banner
             return;
         if (mode is NotifyMode.Sound or NotifyMode.BannerAndSound)
             // Played through the device that is now the default, so it doubles as "this is where sound goes now".
-            PlaySound(notice.Warning ? "SystemExclamation" : "SystemAsterisk", IntPtr.Zero, 0x10000 | 0x0001 | 0x0002);
+            Chime(notice.Warning);
         if (mode == NotifyMode.Sound)
             return;
 
@@ -131,8 +131,13 @@ public static class Banner
         Avalonia.Platform.Screen? screen = null;
         if (_followMouse)
         {
-            GetCursorPos(out var cursor);
-            screen = _window.Screens.ScreenFromPoint(new PixelPoint(cursor.X, cursor.Y));
+            if (OperatingSystem.IsWindows())
+            {
+                GetCursorPos(out var cursor);
+                screen = _window.Screens.ScreenFromPoint(new PixelPoint(cursor.X, cursor.Y));
+            }
+            else if (Platform.X11.Pointer() is { } pointer)
+                screen = _window.Screens.ScreenFromPoint(new PixelPoint(pointer.X, pointer.Y));
         }
 
         screen ??= _window.Screens.Primary;
@@ -156,6 +161,31 @@ public static class Banner
             _ => area.Bottom - h - gap,
         };
         _window.Position = new PixelPoint(x, y);
+    }
+
+    /// <summary>
+    /// The system's information or warning sound. On Linux it is played with paplay (PulseAudio and PipeWire both
+    /// have it), from the freedesktop sound theme most desktops install.
+    /// </summary>
+    private static void Chime(bool warning)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            PlaySound(warning ? "SystemExclamation" : "SystemAsterisk", IntPtr.Zero, 0x10000 | 0x0001 | 0x0002);
+            return;
+        }
+
+        var file = "/usr/share/sounds/freedesktop/stereo/" + (warning ? "dialog-warning.oga" : "message.oga");
+        if (!File.Exists(file))
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("paplay", $"\"{file}\"") { UseShellExecute = false })?.Dispose();
+        }
+        catch
+        {
+            /* no paplay: the banner still shows */
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

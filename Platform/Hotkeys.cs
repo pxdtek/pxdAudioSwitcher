@@ -14,7 +14,7 @@ public sealed record Hotkey(int Mods, int Vk)
         if ((Mods & Ctrl) != 0) parts.Add("Ctrl");
         if ((Mods & Alt) != 0) parts.Add("Alt");
         if ((Mods & Shift) != 0) parts.Add("Shift");
-        if ((Mods & Win) != 0) parts.Add("Win");
+        if ((Mods & Win) != 0) parts.Add(OperatingSystem.IsWindows() ? "Win" : "Super");
         parts.Add(KeyName(Vk));
         return string.Join(" + ", parts);
     }
@@ -72,8 +72,31 @@ public sealed record Hotkey(int Mods, int Vk)
 /// action to the window, returning at once. Everything else passes straight through untouched.
 /// </para>
 /// </summary>
-public sealed class HotkeyManager : IDisposable
+public sealed class HotkeyManager : IHotkeys
 {
+    /// <summary>
+    /// The hotkeys for this system: RegisterHotKey on Windows, X11 key grabs on Linux, and nothing (with a note in
+    /// <see cref="Limitation"/>) where neither is possible.
+    /// </summary>
+    public static IHotkeys Create()
+    {
+        if (OperatingSystem.IsWindows())
+            return new HotkeyManager();
+        if (X11Hotkeys.TryCreate() is { } x11)
+        {
+            if (X11.IsWayland)
+                Limitation = "On Wayland, these hotkeys only reach the app while an X11 window (most games, Steam, Wine) is in front. "
+                             + "For hotkeys that work everywhere, add the command lines from the Settings tab as shortcuts in your desktop's keyboard settings.";
+            return x11;
+        }
+
+        Limitation = "This desktop doesn't let apps listen for hotkeys. Add the command lines from the Settings tab as shortcuts in your desktop's keyboard settings instead.";
+        return new NoHotkeys();
+    }
+
+    /// <summary>Why hotkeys only partly work on this desktop, or null when they work everywhere.</summary>
+    public static string? Limitation { get; private set; }
+
     private const int WmHotkey = 0x0312;
     private const int WmFire = 0x8001;        // WM_APP + 1: the hook saw a hotkey; wParam is its id
     private const int WmRehook = 0x8002;      // WM_APP + 2: put the hook back (Windows drops slow hooks silently)

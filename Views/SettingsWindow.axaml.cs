@@ -141,12 +141,16 @@ public partial class SettingsWindow : Window
     private void UpdateStatus()
     {
         var conflicts = _sw.HotkeyConflicts;
-        Ctl<Border>("ConflictCard").IsVisible = conflicts.Count > 0;
-        Ctl<TextBlock>("ConflictText").Text = "Another program already uses " + string.Join(", ", conflicts) + ". Pick a different combination for "
-                                              + (conflicts.Count == 1 ? "it." : "them.");
+        var limited = HotkeyManager.Limitation;
+        Ctl<Border>("ConflictCard").IsVisible = conflicts.Count > 0 || limited is not null;
+        Ctl<TextBlock>("ConflictText").Text = conflicts.Count > 0
+            ? "Another program already uses " + string.Join(", ", conflicts) + ". Pick a different combination for " + (conflicts.Count == 1 ? "it." : "them.")
+              + (limited is null ? "" : "\n\n" + limited)
+            : limited ?? "";
 
-        var bad = conflicts.Count > 0;
-        _statusText.Text = bad ? $"{conflicts.Count} hotkey{(conflicts.Count == 1 ? "" : "s")} blocked" : "Hotkeys ready";
+        var bad = conflicts.Count > 0 || limited is not null;
+        _statusText.Text = conflicts.Count > 0 ? $"{conflicts.Count} hotkey{(conflicts.Count == 1 ? "" : "s")} blocked"
+            : limited is not null ? "Hotkeys limited" : "Hotkeys ready";
         _statusPill.Background = new SolidColorBrush(Color.Parse(bad ? "#33260F" : "#0C2A1D"));
         _statusPill.BorderBrush = new SolidColorBrush(Color.Parse(bad ? "#5C4515" : "#146B44"));
         _statusDot.Fill = new SolidColorBrush(Color.Parse(bad ? "#F5B14C" : "#19F58C"));
@@ -354,7 +358,7 @@ public partial class SettingsWindow : Window
             if (e.Key != Avalonia.Input.Key.Enter || string.IsNullOrWhiteSpace(typed.Text))
                 return;
             var exe = typed.Text.Trim().ToLowerInvariant();
-            if (!exe.EndsWith(".exe", StringComparison.Ordinal))
+            if (OperatingSystem.IsWindows() && !exe.EndsWith(".exe", StringComparison.Ordinal))
                 exe += ".exe";
             if (!p.Apps.Contains(exe))
             {
@@ -451,28 +455,8 @@ public partial class SettingsWindow : Window
         return box;
     }
 
-    /// <summary>Exe names of programs that have a window open, for the "add a program" list.</summary>
-    private static List<string> RunningPrograms()
-    {
-        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var proc in Process.GetProcesses())
-        {
-            using (proc)
-            {
-                try
-                {
-                    if (proc.MainWindowHandle != IntPtr.Zero && ForegroundWatcher.ExeName((uint)proc.Id) is { } exe && exe != "pxdaudioswitcher.exe")
-                        names.Add(exe);
-                }
-                catch
-                {
-                    /* gone, or not ours to look at */
-                }
-            }
-        }
-
-        return names.ToList();
-    }
+    /// <summary>Names of programs that have a window open, for the "add a program" list.</summary>
+    private static List<string> RunningPrograms() => ProgramNames.WithWindows();
 
     // ---- Games that don't follow ------------------------------------------------------------------------------------
 
@@ -540,6 +524,17 @@ public partial class SettingsWindow : Window
     private void LoadSettingsTab()
     {
         _loading = true;
+        if (!OperatingSystem.IsWindows())
+        {
+            // Linux has one default device per direction (no separate communications role), and pressing a key in a
+            // game isn't offered there; streams left on the old device are moved instead of cleared.
+            Ctl<Grid>("CommsRow").IsVisible = false;
+            Ctl<Grid>("ReleaseAllRow").IsVisible = false;
+            Ctl<Border>("GamesCard").IsVisible = false;
+            Ctl<TextBlock>("MoveAppsNote").Text =
+                "Apps that keep playing to (or recording from) the old device, or were given a device of their own in your sound settings, are moved to the new one";
+        }
+
         BuildGames();
         WireGamePicker();
         var notify = Ctl<ComboBox>("NotifyBox");
@@ -608,7 +603,7 @@ public partial class SettingsWindow : Window
         };
         BuildSpots();
 
-        var exe = Environment.ProcessPath ?? "pxdAudioSwitcher.exe";
+        var exe = Environment.ProcessPath ?? (OperatingSystem.IsWindows() ? "pxdAudioSwitcher.exe" : "pxdAudioSwitcher");
         Ctl<TextBox>("CliText").Text =
             $"\"{exe}\" --next-playback\n" +
             "  --next-recording   --toggle-mute   --mute   --unmute\n" +

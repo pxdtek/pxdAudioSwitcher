@@ -60,12 +60,13 @@ It was written from scratch and shares no code with other audio switchers.
 
 ## Linux
 
-The same app runs on Linux. It needs the [.NET 10 Runtime](https://learn.microsoft.com/dotnet/core/install/linux) and `pactl`, which almost every desktop already has (package `pulseaudio-utils`, or `pipewire-pulse` on PipeWire systems).
+The same app runs on Linux. It needs the [.NET 10 Runtime](https://learn.microsoft.com/dotnet/core/install/linux) (`dotnet-runtime-10.0`, or `dotnet-runtime` on Arch) and `pactl`, which almost every desktop already has (package `pulseaudio-utils`, `libpulse` on Arch, or `pipewire-pulse` on PipeWire systems).
 
-```bash
-dotnet publish -c Release -r linux-x64 --self-contained false -p:DebugType=none -o ~/Apps/pxdAudioSwitcher
-~/Apps/pxdAudioSwitcher/pxdAudioSwitcher
-```
+1. Download **`pxdAudioSwitcher-<version>-linux-x64.tar.gz`** from **[the latest release](https://github.com/pxdtek/pxdAudioSwitcher/releases/latest)** (and the `.sha256` next to it to check it: `sha256sum -c pxdAudioSwitcher-*-linux-x64.tar.gz.sha256`).
+2. Unpack it somewhere permanent: `mkdir -p ~/Apps && tar -xzf pxdAudioSwitcher-*-linux-x64.tar.gz -C ~/Apps` (the archive holds a `pxdAudioSwitcher` folder).
+3. Run `~/Apps/pxdAudioSwitcher/pxdAudioSwitcher`. Switch on **Start when I sign in** in Settings to have it start with your desktop.
+
+To build it yourself instead: `dotnet publish -c Release -r linux-x64 --self-contained false -p:DebugType=none -o ~/Apps/pxdAudioSwitcher`.
 
 What is different from Windows:
 

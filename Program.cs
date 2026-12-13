@@ -44,7 +44,12 @@ internal static class Program
             return 0;
         }
 
-        _instance = new Mutex(true, @"Local\pxdAudioSwitcher.instance", out var first);
+        // .NET takes "session" on Linux to mean the Unix session id, which differs for every menu, autostart or terminal
+        // launch, so a session-wide name never sees the running copy there. Use one per user instead.
+        bool first;
+        _instance = OperatingSystem.IsWindows()
+            ? new Mutex(true, @"Local\pxdAudioSwitcher.instance", out first)
+            : new Mutex(true, "pxdAudioSwitcher.instance", new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false }, out first);
         if (!first)
         {
             // Already running: hand it the command (or just "open your window").

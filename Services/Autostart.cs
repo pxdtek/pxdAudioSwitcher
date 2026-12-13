@@ -52,7 +52,7 @@ public static class Autostart
                 "Name=pxd Audio Switcher",
                 "Comment=Switch speakers, headset and microphone with one key",
                 "Exec=" + command + " --minimized",
-                "Icon=audio-card",
+                "Icon=" + InstallIcon(),
                 "Terminal=false",
                 "X-GNOME-Autostart-enabled=true",
                 "") );
@@ -64,6 +64,28 @@ public static class Autostart
             key.SetValue(AppName, command + " --minimized");
         else
             key.DeleteValue(AppName, throwOnMissingValue: false);
+    }
+
+    /// <summary>
+    /// Puts the app's own icon in the user's icon theme and returns its name, so the entry doesn't show a generic sound
+    /// card; falls back to that one if the file can't be written.
+    /// </summary>
+    private static string InstallIcon()
+    {
+        try
+        {
+            var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } dir
+                ? dir
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+            var png = Path.Combine(data, "icons", "hicolor", "256x256", "apps", AppName + ".png");
+            Directory.CreateDirectory(Path.GetDirectoryName(png)!);
+            BrandIcon.Write(png);
+            return AppName;
+        }
+        catch
+        {
+            return "audio-card";
+        }
     }
 
     private static string? LaunchCommand()

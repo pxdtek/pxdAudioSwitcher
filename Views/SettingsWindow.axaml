@@ -177,6 +177,16 @@
             </Border>
 
             <Border Classes="card" Padding="16">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="FEEDBACK AND SUPPORT" Classes="label" />
+                  <TextBlock Text="Report a problem, ask a question or suggest an idea. You get a ticket to follow, and an answer by email if you leave one" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button x:Name="FeedbackButton" Grid.Column="1" Content="Send feedback" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <Border Classes="card" Padding="16">
               <StackPanel Spacing="8">
                 <TextBlock Text="COMMAND LINE" Classes="label" />
                 <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"

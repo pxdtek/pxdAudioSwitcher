@@ -53,6 +53,7 @@ public partial class SettingsWindow : Window
         Ctl<Button>("MuteButton").Click += (_, _) => _sw.ToggleMute();
         Ctl<Button>("AddProfileButton").Click += (_, _) => AddProfile();
         Ctl<Button>("QuitButton").Click += (_, _) => quit?.Invoke();
+        Ctl<Button>("FeedbackButton").Click += (_, _) => Feedback.Show(this, _sw);
 
         var trayIcon = Ctl<ToggleSwitch>("TrayIconSwitch");
         trayIcon.IsChecked = tray?.Visible ?? pxdLink.TrayIconVisible(TrayLink.AppId);

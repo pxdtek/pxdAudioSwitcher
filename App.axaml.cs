@@ -47,7 +47,10 @@ public partial class App : Application
                     SelfTest.Audio(report);
                     SelfTest.Replug(report);
                     using (var sw = new Switcher(interactive: false))
+                    {
                         SelfTest.Window(report, sw);
+                        SelfTest.FeedbackWindow(report, sw);
+                    }
                     SelfTest.Placement(report);
                     SelfTest.TrayIconLink(report);
                     SelfTest.SamplePictures(report);
@@ -130,6 +133,9 @@ public partial class App : Application
         menu.Add(mute);
 
         menu.Add(new NativeMenuItemSeparator());
+        var feedback = new NativeMenuItem("Send feedback…");
+        feedback.Click += (_, _) => Feedback.Show(_window, _sw);
+        menu.Add(feedback);
         var open = new NativeMenuItem("Settings…");
         open.Click += (_, _) => OpenSettings();
         menu.Add(open);

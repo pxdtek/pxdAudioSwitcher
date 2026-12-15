@@ -23,6 +23,7 @@
 - **Command line** for desktop shortcuts, Stream Deck buttons and scripts. Works whether the app is running or not.
 - **Hotkey clash warning** when another program already owns a combination.
 - **Light.** The settings window only exists while it is open; nothing polls in the background.
+- **Send feedback** from the Settings tab or the tray menu: report a problem, ask a question or suggest an idea without leaving the app. You get a ticket number and a page to follow it, plus an answer by email if you leave an address. Diagnostic info (app version, system, devices and settings) is included only if you leave it ticked, and you can read it first.
 - **Start when I sign in**, optional.
 - **Works with [pxd Toolkit](https://github.com/pxdtek/pxdToolkit).** Turn the tray icon on or off there (or with *Show tray icon* in Settings); with it hidden the hotkeys keep working and starting the app again opens the window. The window remembers its size and position.
 

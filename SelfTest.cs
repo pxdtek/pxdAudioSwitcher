@@ -104,6 +104,57 @@ internal static class SelfTest
         sw.Settings.Profiles.RemoveAt(sw.Settings.Profiles.Count - 1);
     }
 
+    /// <summary>
+    /// Send feedback: draws the window to feedback.png, then sends a ticket to a stand-in support desk on this computer
+    /// (never the real one) and checks what arrived: the app's name, version, OS, the two headers and the diagnostics.
+    /// </summary>
+    public static void FeedbackWindow(StringBuilder r, Switcher sw)
+    {
+        var window = pxdFeedback.Build("pxd Audio Switcher", BrandIcon.Render(36), () => Feedback.Diagnostics(sw));
+        window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
+        window.Position = new PixelPoint(-30000, -30000);
+        window.ShowActivated = false;
+        window.ShowInTaskbar = false;
+        window.Show();
+        window.UpdateLayout();
+        using (var bmp = new RenderTargetBitmap(new PixelSize(500, 640)))
+        {
+            bmp.Render(window);
+            bmp.Save(Path.Combine(Dir!, "feedback.png"));
+        }
+        window.Close();
+
+        var port = 47000 + Random.Shared.Next(2000);
+        using var desk = new System.Net.HttpListener();
+        desk.Prefixes.Add($"http://127.0.0.1:{port}/");
+        desk.Start();
+        string body = "", headers = "";
+        var served = Task.Run(async () =>
+        {
+            var ctx = await desk.GetContextAsync();
+            body = await new StreamReader(ctx.Request.InputStream).ReadToEndAsync();
+            headers = $"{ctx.Request.Headers["X-Pax"]}/{ctx.Request.Headers["X-Pxd-App"]}";
+            var answer = Encoding.UTF8.GetBytes($$"""{"number":1001,"key":"k","link":"http://127.0.0.1:{{port}}/support/1001#k"}""");
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.OutputStream.WriteAsync(answer);
+            ctx.Response.Close();
+        });
+        var before = Environment.GetEnvironmentVariable("PXD_FEEDBACK_URL");
+        Environment.SetEnvironmentVariable("PXD_FEEDBACK_URL", $"http://127.0.0.1:{port}/api/support/tickets");
+        try
+        {
+            var req = new pxdFeedback.Request("pxd Audio Switcher", pxdFeedback.AppVersion(), pxdFeedback.OsName(), "bug", "Self-test", "A self-test ticket.", "", "",
+                pxdFeedback.Diagnostics("pxd Audio Switcher", () => Feedback.Diagnostics(sw)), pxdFeedback.InstallId());
+            var sent = Task.Run(() => pxdFeedback.SendAsync(req)).GetAwaiter().GetResult();
+            served.Wait(5000);
+            var ok = sent.Number == 1001 && headers == "1/1" && body.Contains("\"app\":\"pxd Audio Switcher\"") && body.Contains("settings.json")
+                && pxdFeedback.Load().Tickets.FirstOrDefault()?.Number == 1001;
+            r.AppendLine($"Send feedback: window drawn; ticket #{sent.Number} sent to a stand-in desk ({(ok ? "OK" : "FAILED: " + headers + " " + body[..Math.Min(200, body.Length)])}); OS reads \"{req.Os}\"");
+        }
+        catch (Exception ex) { r.AppendLine("Send feedback: FAILED " + ex.Message); }
+        finally { Environment.SetEnvironmentVariable("PXD_FEEDBACK_URL", before); }
+    }
+
     // ---- pxd App Standard ------------------------------------------------------------------------------------------
 
     private static string PlacementDir => Path.Combine(Dir!, "placement");

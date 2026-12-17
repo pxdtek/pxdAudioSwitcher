@@ -54,6 +54,7 @@ public partial class SettingsWindow : Window
         Ctl<Button>("AddProfileButton").Click += (_, _) => AddProfile();
         Ctl<Button>("QuitButton").Click += (_, _) => quit?.Invoke();
         Ctl<Button>("FeedbackButton").Click += (_, _) => Feedback.Show(this, _sw);
+        Ctl<Button>("WelcomeButton").Click += (_, _) => ShowWelcome?.Invoke();
 
         var trayIcon = Ctl<ToggleSwitch>("TrayIconSwitch");
         trayIcon.IsChecked = tray?.Visible ?? pxdLink.TrayIconVisible(TrayLink.AppId);
@@ -83,6 +84,9 @@ public partial class SettingsWindow : Window
         LoadSettingsTab();
         Refresh();
     }
+
+    /// <summary>Opens the welcome window (set by the app).</summary>
+    public Action? ShowWelcome { get; set; }
 
     /// <summary>Key of this window's size and position in windows.json.</summary>
     public const string PlacementKey = "settings";
@@ -558,6 +562,16 @@ public partial class SettingsWindow : Window
 
         var auto = Ctl<ToggleSwitch>("AutostartSwitch");
         auto.IsChecked = Autostart.IsEnabled();
+        // Store build: the StartupTask answers asynchronously; without it (no add-on) the switch is hidden.
+        if (auto.Parent is Control autoRow)
+            autoRow.IsVisible = Autostart.Available;
+        if (Platform.Packaged.IsPackaged && Autostart.Available)
+            _ = Autostart.IsEnabledAsync().ContinueWith(t => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                _loading = true;
+                auto.IsChecked = t.IsCompletedSuccessfully && t.Result;
+                _loading = false;
+            }), TaskScheduler.Default);
         auto.IsCheckedChanged += (_, _) =>
         {
             if (_loading)

@@ -8,6 +8,9 @@
 
 ## Features
 
+- **A welcome on first start.** Your speakers and headsets as big cards (*Use now*, *Test sound*, and a tick for the hotkey cycle), the hotkeys in large print, and where the app lives afterwards. *Settings › Welcome window* shows it again. The first time its window closes, a banner says it's still running in the tray.
+- **Left-click the tray icon** for a device list at the mouse: click a speaker or microphone to use it. Right-click for profiles, mute and settings.
+
 - **Cycle hotkeys.** <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F11</kbd> steps through playback devices and <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F7</kbd> through microphones. Tick the devices you actually use; the rest are skipped. Unplugged devices are skipped too, and remembered for when they come back, even when Windows hands a replugged USB device a new identity (it is recognised by its name when the match is unambiguous).
 - **Microphone mute** on its own hotkey (<kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd>), from the tray menu, or with the button in the window.
 - **Pick any device directly** with its **Use** button, or from the tray menu.
@@ -27,6 +30,12 @@
 - **Start when I sign in**, optional.
 - **Works with [pxd Toolkit](https://github.com/pxdtek/pxdToolkit).** Turn the tray icon on or off there (or with *Show tray icon* in Settings); with it hidden the hotkeys keep working and starting the app again opens the window. The window remembers its size and position.
 
+<p align="center">
+  <img src="docs/screenshots/welcome.png" width="420" alt="Welcome window: speakers in use with Test sound, headset and TV with Use now, a tick for the hotkey cycle on each, and the three hotkeys in large print"> <img src="docs/screenshots/quickmenu.png" width="260" alt="The device list that opens at the mouse from a tray left-click">
+</p>
+
+Profiles and the game key presses are on the **Advanced** tab.
+
 | Profiles | Settings |
 | --- | --- |
 | <img src="docs/screenshots/profiles.png" width="420" alt="Profiles tab: a Gaming profile with headset and headset microphone, the hotkey Ctrl+Alt+G, and game.exe and launcher.exe as programs that switch it in"> | <img src="docs/screenshots/settings.png" width="420" alt="Settings tab: what happens after switching, the banner position picker drawn as a small monitor with nine spots, the communications device switch, start at sign-in, start minimized, show tray icon, quit, and the command-line examples"> |
@@ -36,6 +45,10 @@ The banner after a switch, a profile and a mute:
 <p align="center">
   <img src="docs/screenshots/banner.png" width="420" alt="Three corner banners: playback switched to the headset, the Gaming profile switching headset and microphone, and the microphone muted in red">
 </p>
+
+## Microsoft Store version
+
+Being prepared for the Microsoft Store: free, with an optional one-time **Pro** add-on that adds new things (per-app rules, a quick-switch pop-up from a hotkey, push-to-talk and push-to-mute with a mute light, per-device volume memory). Every feature here stays free. The Store build differs only where Store rules require it: the Store updates it (no self-update), and *Start when I sign in* uses the package's StartupTask. Packaging: `packaging/build-msix.ps1`; listing and privacy policy: [`docs/store`](docs/store).
 
 ## How it works
 

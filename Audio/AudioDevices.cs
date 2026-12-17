@@ -49,7 +49,11 @@ public sealed class AudioDevices : IDisposable
     }
 
     /// <summary>Shows <paramref name="sample"/> instead of this PC's devices; changes nothing in Windows.</summary>
-    public AudioDevices(SampleDevices sample) : this(watch: false) => _sample = sample;
+    public AudioDevices(SampleDevices sample)
+    {
+        _sample = sample;
+        _enumerator = null!;   // never touched with sample devices (so the pictures can be drawn without Core Audio)
+    }
 
     /// <summary>The devices that are plugged in and enabled, in Windows' own order.</summary>
     public List<AudioDevice> List(EDataFlow flow)
@@ -171,6 +175,49 @@ public sealed class AudioDevices : IDisposable
         }
     }
 
+    /// <summary>A device's volume, 0 … 1 (null when it can't be read). For add-ons (per-device volume memory).</summary>
+    public float? GetVolume(string id)
+    {
+        if (_sample is not null)
+            return null;
+        var v = VolumeOf(id);
+        if (v is null)
+            return null;
+        try { return v.GetMasterVolumeLevelScalar(out var level) == 0 ? level : null; }
+        finally { Marshal.ReleaseComObject(v); }
+    }
+
+    /// <summary>Sets a device's volume, 0 … 1.</summary>
+    public bool SetVolume(string id, float level)
+    {
+        if (_sample is not null)
+            return false;
+        var v = VolumeOf(id);
+        if (v is null)
+            return false;
+        try
+        {
+            var context = Guid.Empty;
+            return v.SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), ref context) == 0;
+        }
+        finally { Marshal.ReleaseComObject(v); }
+    }
+
+    private IAudioEndpointVolume? VolumeOf(string id)
+    {
+        if (_enumerator.GetDevice(id, out var device) != 0 || device is null)
+            return null;
+        try
+        {
+            var iid = typeof(IAudioEndpointVolume).GUID;
+            return device.Activate(ref iid, CoreAudioNative.ClsctxAll, IntPtr.Zero, out var obj) == 0 ? (IAudioEndpointVolume)obj : null;
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(device);
+        }
+    }
+
     private IAudioEndpointVolume? DefaultMicVolume()
     {
         if (_enumerator.GetDefaultAudioEndpoint(EDataFlow.Capture, ERole.Communications, out var device) != 0
@@ -242,6 +289,8 @@ public sealed class AudioDevices : IDisposable
             return;
         }
 
+        if (_sample is not null)
+            return;
         if (_client is not null)
             _enumerator.UnregisterEndpointNotificationCallback(_client);
         Marshal.ReleaseComObject(_enumerator);

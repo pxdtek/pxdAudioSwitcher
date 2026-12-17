@@ -5,9 +5,17 @@ namespace pxdAudioSwitcher.Services;
 /// <summary>
 /// Start at sign-in: a per-user Run registry entry on Windows, an XDG autostart entry
 /// (~/.config/autostart/pxdAudioSwitcher.desktop) on Linux, which GNOME, KDE, Xfce, Cinnamon and others all read.
+/// In the Store build it's the package's StartupTask instead (the Pro add-on, which every Store copy ships, provides
+/// that: <see cref="Packaged"/>).
 /// </summary>
 public static class Autostart
 {
+    /// <summary>The Store build's StartupTask; null in the zip build.</summary>
+    public static Extensions.IStartupProvider? Packaged { get; set; }
+
+    /// <summary>"Start when I sign in" can be offered (always, except a Store build without its provider).</summary>
+    public static bool Available => !Platform.Packaged.IsPackaged || Packaged is not null;
+
     private const string AppName = "pxdAudioSwitcher";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -19,6 +27,8 @@ public static class Autostart
 
     public static bool IsEnabled()
     {
+        if (Platform.Packaged.IsPackaged)
+            return _packagedOn;
         if (!OperatingSystem.IsWindows())
             return LaunchCommand() is { } cmd && File.Exists(DesktopFile)
                    && File.ReadAllLines(DesktopFile).Contains("Exec=" + cmd + " --minimized");
@@ -34,8 +44,26 @@ public static class Autostart
         }
     }
 
+    private static bool _packagedOn;
+
+    /// <summary>Asks the StartupTask (Store build) for its state; the zip build answers at once.</summary>
+    public static async Task<bool> IsEnabledAsync()
+    {
+        if (Packaged is null)
+            return IsEnabled();
+        _packagedOn = await Packaged.IsEnabledAsync();
+        return _packagedOn;
+    }
+
     public static void Set(bool enabled)
     {
+        if (Platform.Packaged.IsPackaged)
+        {
+            if (Packaged is { } p)
+                _ = p.SetAsync(enabled).ContinueWith(t => _packagedOn = t.IsCompletedSuccessfully && t.Result, TaskScheduler.Default);
+            return;
+        }
+
         var command = LaunchCommand() ?? throw new InvalidOperationException("Can't determine how this app was launched.");
         if (!OperatingSystem.IsWindows())
         {

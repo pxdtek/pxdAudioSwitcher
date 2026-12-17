@@ -182,6 +182,12 @@ public sealed class Switcher : IDisposable
         return SwitchTo(next) ? next : null;
     }
 
+    /// <summary>Raised after a device was made the default (by any route), with the device that was the default before.</summary>
+    public event Action<AudioDevice?, AudioDevice>? Switched;
+
+    /// <summary>Extra hotkeys from an add-on: (name, key, action); registered with the others.</summary>
+    public List<(string Name, Hotkey? Key, Action Action)> ExtraHotkeys { get; } = new();
+
     public bool SwitchTo(AudioDevice device)
     {
         var ok = SetDefault(device.Id, device.Flow, out var moved);
@@ -199,8 +205,11 @@ public sealed class Switcher : IDisposable
     private bool SetDefault(string id, EDataFlow flow, out int moved)
     {
         moved = 0;
+        var before = Switched is null ? null : Audio.GetDefault(flow);
         if (!Audio.SetDefault(id, Settings.SetCommunications))
             return false;
+        if (Switched is not null && Audio.List(flow).FirstOrDefault(d => d.Id == id) is { } now)
+            Switched.Invoke(before, now);
         if (!OperatingSystem.IsWindows())
         {
             // Linux: streams that keep playing to the old device are moved over (PulseAudio leaves them all behind,
@@ -310,6 +319,9 @@ public sealed class Switcher : IDisposable
             var profile = p;
             Try(p.Hotkey, "Profile " + p.Name, () => ApplyProfile(profile));
         }
+
+        foreach (var (name, key, action) in ExtraHotkeys)
+            Try(key, name, action);
 
         void Try(Hotkey? key, string what, Action action)
         {

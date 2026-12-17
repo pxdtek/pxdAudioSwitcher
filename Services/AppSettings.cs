@@ -72,6 +72,12 @@ public sealed class AppSettings
     /// <summary>Start in the tray even when opened by hand, instead of showing this window.</summary>
     public bool StartInTray { get; set; }
 
+    /// <summary>The first-run welcome (devices as big cards, the hotkeys, where the tray icon is) has been closed.</summary>
+    public bool WelcomeSeen { get; set; }
+
+    /// <summary>The one-time "still running in the tray" banner has been shown.</summary>
+    public bool TrayHintShown { get; set; }
+
     public List<Profile> Profiles { get; set; } = new();
 
     /// <summary>Games that only follow a switch when told to restart their sound with a key press.</summary>

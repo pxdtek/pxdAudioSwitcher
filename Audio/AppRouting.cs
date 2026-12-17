@@ -62,6 +62,44 @@ public static class AppRouting
         }
     }
 
+    private const string RenderInterface = "{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+    private const string CaptureInterface = "{2eef81be-33fa-4800-9670-1cd474972c3f}";
+
+    /// <summary>
+    /// Gives a running app its own device, as the Volume mixer does (add-ons: per-app routing rules). The device id is
+    /// Core Audio's ("{0.0.0.00000000}.{guid}"). Returns false when Windows refused or doesn't offer it.
+    /// </summary>
+    public static bool SetAppDevice(uint pid, EDataFlow flow, string deviceId)
+    {
+        var factory = Create();
+        if (factory is null)
+            return false;
+        var full = $@"\\?\SWD#MMDEVAPI#{deviceId}#{(flow == EDataFlow.Render ? RenderInterface : CaptureInterface)}";
+        try
+        {
+            if (WindowsCreateString(full, full.Length, out var h) != 0)
+                return false;
+            try
+            {
+                var ok = factory.SetPersistedDefaultAudioEndpoint(pid, flow, ERole.Console, h) == 0;
+                ok &= factory.SetPersistedDefaultAudioEndpoint(pid, flow, ERole.Multimedia, h) == 0;
+                return ok;
+            }
+            finally
+            {
+                WindowsDeleteString(h);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(factory);
+        }
+    }
+
+    /// <summary>Whether a running app already has <paramref name="deviceId"/> as its own device.</summary>
+    public static bool HasAppDevice(uint pid, EDataFlow flow, string deviceId) =>
+        OwnDevice(pid, flow) is { } own && own.Contains(deviceId, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The device an app was given in the Volume mixer, or null when it follows the default. For diagnostics.</summary>
     public static string? OwnDevice(uint pid, EDataFlow flow)
     {

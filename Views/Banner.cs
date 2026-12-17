@@ -57,6 +57,13 @@ public static class Banner
         _timer.Start();
     }
 
+    /// <summary>Plays the "switched" chime on the device that is the default now ("Test sound").</summary>
+    public static void Chime()
+    {
+        try { PlaySound("SystemAsterisk", IntPtr.Zero, 0x10000 | 0x0001 | 0x0002); }
+        catch { /* no sound system */ }
+    }
+
     private static Window Create()
     {
         _label = new TextBlock { Classes = { "label" } };

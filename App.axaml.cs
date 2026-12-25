@@ -22,6 +22,7 @@ public partial class App : Application
     private bool? _shownMuted;
     private TrayLink _trayLink = null!;
     private readonly CancellationTokenSource _quit = new();
+    private WelcomeWindow? _welcome;
 
     public override void Initialize()
     {
@@ -39,6 +40,26 @@ public partial class App : Application
             {
                 lifetime.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 var report = new System.Text.StringBuilder();
+                if (!OperatingSystem.IsWindows())
+                {
+                    // Other systems (layout checks only): the sample-device pictures; no Core Audio there.
+                    try
+                    {
+                        SelfTest.Prepare(report);
+                        SelfTest.SamplePictures(report);
+                        SelfTest.FirstUse(report);
+                    }
+                    catch (Exception ex)
+                    {
+                        report.AppendLine("CRASH: " + ex);
+                    }
+
+                    File.WriteAllText(Path.Combine(dir, "report.txt"), report.ToString());
+                    Dispatcher.UIThread.Post(() => lifetime.Shutdown());
+                    base.OnFrameworkInitializationCompleted();
+                    return;
+                }
+
                 try
                 {
                     SelfTest.Prepare(report);
@@ -54,6 +75,7 @@ public partial class App : Application
                     SelfTest.Placement(report);
                     SelfTest.TrayIconLink(report);
                     SelfTest.SamplePictures(report);
+                    SelfTest.FirstUse(report);
                 }
                 catch (Exception ex)
                 {
@@ -79,17 +101,24 @@ public partial class App : Application
             // pxd Toolkit (or the "Show tray icon" switch) can hide the icon; the app keeps running either way and
             // starting the exe again opens the window.
             _tray = new TrayIcon { Icon = _icon, ToolTipText = "pxd Audio Switcher", IsVisible = pxdLink.TrayIconVisible(TrayLink.AppId) };
-            _tray.Clicked += (_, _) => OpenSettings();
+            // Left-click: the device list at the mouse. Right-click: the full menu.
+            _tray.Clicked += (_, _) => QuickMenu.Toggle(_sw, OpenSettings);
             TrayIcon.SetIcons(this, new TrayIcons { _tray });
             _trayLink = new TrayLink(v => _tray.IsVisible = v, a => Dispatcher.UIThread.Post(a));
             UpdateTray();
 
             _ = Task.Run(ListenForCommands);
 
+            // The Store edition starts at sign-in through the package's StartupTask, for everyone.
+            if (Platform.Packaged.IsPackaged) Services.Autostart.Packaged ??= new Services.StoreStartup();
+            UpdateTray();
+
             // Started by hand: show the settings, unless the user chose to start in the tray. Started at sign-in
             // (--minimized): stay quietly in the tray. Either way a blocked hotkey needs the user's attention.
             var inTray = Program.StartMinimized || _sw.Settings.StartInTray;
-            if (!inTray || (_sw.HotkeyConflicts.Count > 0 && !_sw.Settings.StartInTray))
+            if (!_sw.Settings.WelcomeSeen && !Program.StartMinimized)
+                OpenWelcome();
+            else if (!inTray || (_sw.HotkeyConflicts.Count > 0 && !_sw.Settings.StartInTray))
                 OpenSettings();
             else
             {
@@ -215,15 +244,48 @@ public partial class App : Application
             return;
         }
 
-        _window = new SettingsWindow(_sw, UpdateTray, _trayLink, Quit);
+        _window = new SettingsWindow(_sw, UpdateTray, _trayLink, Quit) { ShowWelcome = OpenWelcome };
         _window.Closed += (_, _) =>
         {
             _window = null;
+            TrayHint();
             // Hand the memory the window used back to the system; the tray needs almost none.
             DispatcherTimer.RunOnce(MemoryTrim.Trim, TimeSpan.FromSeconds(1));
         };
         _window.Show();
         _window.Activate();
+    }
+
+    /// <summary>First start (and Settings › Welcome window): the devices as big cards, the hotkeys, the tray.</summary>
+    private void OpenWelcome()
+    {
+        if (_welcome is not null)
+        {
+            _welcome.Activate();
+            return;
+        }
+
+        _welcome = new WelcomeWindow(_sw);
+        _welcome.Closed += (_, _) =>
+        {
+            _welcome = null;
+            TrayHint();
+            DispatcherTimer.RunOnce(MemoryTrim.Trim, TimeSpan.FromSeconds(1));
+        };
+        _welcome.Show();
+        _welcome.Activate();
+    }
+
+    /// <summary>Once: the first time its window closes, say that the app is still there, in the tray.</summary>
+    private void TrayHint()
+    {
+        if (_sw.Settings.TrayHintShown)
+            return;
+        _sw.Settings.TrayHintShown = true;
+        _sw.Settings.Save();
+        Banner.Show(new SwitchNotice("STILL RUNNING", _trayLink.Visible
+            ? "pxd Audio Switcher is in the tray (↑ by the clock). Left-click it to switch."
+            : "The hotkeys keep working. Start the app again to open it."), _sw.Settings, force: true);
     }
 
     private void Quit()

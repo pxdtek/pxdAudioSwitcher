@@ -49,7 +49,11 @@ public sealed class AudioDevices : IDisposable
     }
 
     /// <summary>Shows <paramref name="sample"/> instead of this PC's devices; changes nothing in Windows.</summary>
-    public AudioDevices(SampleDevices sample) : this(watch: false) => _sample = sample;
+    public AudioDevices(SampleDevices sample)
+    {
+        _sample = sample;
+        _enumerator = null!;   // never touched with sample devices (so the pictures can be drawn without Core Audio)
+    }
 
     /// <summary>The devices that are plugged in and enabled, in Windows' own order.</summary>
     public List<AudioDevice> List(EDataFlow flow)
@@ -242,6 +246,8 @@ public sealed class AudioDevices : IDisposable
             return;
         }
 
+        if (_sample is not null)
+            return;
         if (_client is not null)
             _enumerator.UnregisterEndpointNotificationCallback(_client);
         Marshal.ReleaseComObject(_enumerator);

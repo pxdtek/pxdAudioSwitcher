@@ -59,20 +59,6 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Profiles">
-        <ScrollViewer>
-          <StackPanel Spacing="12" Margin="0,0,12,6">
-            <Border Classes="card" Padding="16">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
-                           Text="A profile switches speakers and microphone together, from its own hotkey, the tray menu, or by itself when one of its programs comes to the front." />
-                <Button x:Name="AddProfileButton" Grid.Column="1" Content="+  New profile" Classes="primary" />
-              </Grid>
-            </Border>
-            <StackPanel x:Name="ProfileList" Spacing="12" />
-          </StackPanel>
-        </ScrollViewer>
-      </TabItem>
 
       <TabItem Header="Settings">
         <ScrollViewer>
@@ -161,20 +147,16 @@
                   </StackPanel>
                   <Button x:Name="QuitButton" Grid.Column="1" Content="Quit" VerticalAlignment="Center" />
                 </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Text="Welcome window" />
+                    <TextBlock Text="The devices as big cards, the hotkeys, and where the tray icon is" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button x:Name="WelcomeButton" Grid.Column="1" Content="Show it" VerticalAlignment="Center" />
+                </Grid>
               </StackPanel>
             </Border>
 
-            <Border x:Name="GamesCard" Classes="card" Padding="16">
-              <StackPanel Spacing="10">
-                <TextBlock Text="GAMES THAT DON'T FOLLOW" Classes="label" />
-                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
-                           Text="Some games pick a sound device when they start and ignore every switch after that, even on System Default. For those, this app presses a key in the game right after you switch playback while it's in front; bind that key in the game to restart its sound." />
-                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
-                           Text="World of Warcraft: make a macro with  /console Sound_RestartSoundSystem  and bind it to a key you don't use (e.g. Ctrl+F12), then enter the same key here." />
-                <StackPanel x:Name="GameList" Spacing="6" />
-                <ComboBox x:Name="GamePick" PlaceholderText="Add a running game…" HorizontalAlignment="Stretch" MinHeight="34" />
-              </StackPanel>
-            </Border>
 
             <Border Classes="card" Padding="16">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -192,6 +174,32 @@
                 <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
                            Text="For desktop shortcuts, Stream Deck buttons and scripts. Works whether or not the app is running." />
                 <TextBox x:Name="CliText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas,monospace" FontSize="12" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Advanced">
+        <ScrollViewer>
+          <StackPanel Spacing="12" Margin="0,0,12,6">
+            <TextBlock Text="PROFILES" Classes="label" Margin="4,0" />
+            <Border Classes="card" Padding="16">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Text="A profile switches speakers and microphone together, from its own hotkey, the tray menu, or by itself when one of its programs comes to the front." />
+                <Button x:Name="AddProfileButton" Grid.Column="1" Content="+  New profile" Classes="primary" />
+              </Grid>
+            </Border>
+            <StackPanel x:Name="ProfileList" Spacing="12" />
+            <Border x:Name="GamesCard" Classes="card" Padding="16">
+              <StackPanel Spacing="10">
+                <TextBlock Text="GAMES THAT DON'T FOLLOW" Classes="label" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="Some games pick a sound device when they start and ignore every switch after that, even on System Default. For those, this app presses a key in the game right after you switch playback while it's in front; bind that key in the game to restart its sound." />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="World of Warcraft: make a macro with  /console Sound_RestartSoundSystem  and bind it to a key you don't use (e.g. Ctrl+F12), then enter the same key here." />
+                <StackPanel x:Name="GameList" Spacing="6" />
+                <ComboBox x:Name="GamePick" PlaceholderText="Add a running game…" HorizontalAlignment="Stretch" MinHeight="34" />
               </StackPanel>
             </Border>
           </StackPanel>

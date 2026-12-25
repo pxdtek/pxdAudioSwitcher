@@ -424,7 +424,7 @@ internal static class SelfTest
 
         var folder = Path.Combine(Dir!, "readme");
         Directory.CreateDirectory(folder);
-        foreach (var (tab, name, height) in new[] { (0, "devices", 740), (1, "profiles", 740), (2, "settings", 880) })
+        foreach (var (tab, name, height) in new[] { (0, "devices", 740), (2, "profiles", 740), (1, "settings", 920) })
         {
             w.FindControl<TabControl>("Tabs")!.SelectedIndex = tab;
             w.Width = 560;
@@ -437,6 +437,52 @@ internal static class SelfTest
 
         w.Close();
         r.AppendLine("README pictures (sample data): readme\\devices.png, profiles.png, settings.png");
+    }
+
+    /// <summary>First use: the welcome window and the tray's quick device list, with the sample devices.</summary>
+    public static void FirstUse(StringBuilder r)
+    {
+        var settings = new AppSettings { ReadOnly = true, PlaybackCycle = { "spk", "headset" } };
+        using var sw = new Switcher(settings, Sample());
+        var folder = Path.Combine(Dir!, "readme");
+        Directory.CreateDirectory(folder);
+        var welcome = (WelcomeWindow)OffScreen(new WelcomeWindow(sw));
+        welcome.Width = 600;
+        welcome.Height = 720;
+        welcome.Show();
+        welcome.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        welcome.UpdateLayout();
+        SaveFramed(r, welcome, 600, 720, Path.Combine(folder, "welcome.png"));
+        welcome.Close();
+        Check(r, "Welcome window closes as seen", settings.WelcomeSeen);
+
+        var list = QuickMenu.Preview(sw);
+        var host = (Window)OffScreen(new Window { SizeToContent = SizeToContent.WidthAndHeight, Content = new Border { Padding = new Thickness(10), Child = list }, Background = Brushes.Transparent });
+        host.Show();
+        host.UpdateLayout();
+        var size = host.ClientSize;
+        using (var shot = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height)))
+        {
+            shot.Render(host);
+            shot.Save(Path.Combine(folder, "quickmenu.png"));
+        }
+
+        host.Close();
+        r.AppendLine("README pictures (sample data): readme\\welcome.png, quickmenu.png");
+
+        // The Store edition: the package's StartupTask.
+        if (Platform.Packaged.IsPackaged)
+        {
+            var start = new Services.StoreStartup();
+            var was = start.IsEnabledAsync().GetAwaiter().GetResult();
+            string how;
+            bool ok;
+            try { ok = start.SetAsync(true).GetAwaiter().GetResult(); ok &= !start.SetAsync(false).GetAwaiter().GetResult(); how = "on and off again"; }
+            catch (Exception ex) { ok = false; how = ex.InnerException?.Message ?? ex.Message; }
+            if (was) start.SetAsync(true).GetAwaiter().GetResult();
+            Check(r, "Store edition: Start when I sign in", ok, how);
+        }
     }
 
     /// <summary>
